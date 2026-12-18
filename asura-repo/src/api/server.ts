@@ -3,11 +3,13 @@ import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
 import { AsuraScans } from '../parsers';
+import { GetComicsParser } from '../parsers/GetComics';
 
 const app = express();
 
-// Initialize manga parser
+// Initialize manga & comic parsers
 const asura = new AsuraScans();
+const getComics = new GetComicsParser();
 
 // Middleware
 app.use(cors());
@@ -196,6 +198,39 @@ app.get('/api/series', async (req, res) => {
       });
     }
     
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+// Western Comics (Download-ComicBooks-API / GetComics integration)
+app.get('/api/comics', async (req, res) => {
+  try {
+    const category = (req.query.category as string) || 'latest';
+    const pageNum = req.query.page ? parseInt(req.query.page as string, 10) : 1;
+    const query = req.query.query as string | undefined;
+
+    if (isNaN(pageNum) || pageNum < 1) {
+      return res.status(400).json({ error: 'Invalid page number' });
+    }
+
+    const results = await getComics.fetchComics(category, pageNum, query);
+    res.json(results);
+  } catch (error) {
+    console.error('Comics list error:', error);
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+app.get('/api/comics/detail', async (req, res) => {
+  try {
+    const url = req.query.url as string;
+    if (!url) {
+      return res.status(400).json({ error: 'url query parameter is required' });
+    }
+    const detail = await getComics.fetchComicDetail(url);
+    res.json(detail);
+  } catch (error) {
+    console.error('Comic detail error:', error);
     res.status(500).json({ error: (error as Error).message });
   }
 });

@@ -57,3 +57,29 @@ export interface HistoryItem {
   chapterTitle: string;
   updatedAt: number;
 }
+
+export interface IComicCard {
+  title: string;
+  url: string;
+  coverPage?: string;
+  category?: string;
+  year?: string;
+  size?: string;
+  excerpt?: string;
+}
+
+export interface IComicDetail {
+  title: string;
+  url: string;
+  coverPage?: string;
+  description: string;
+  information: Record<string, string>;
+  downloadLinks: { label: string; url: string }[];
+}
+
+export interface IComicsResponse {
+  category: string;
+  currentPage: number;
+  hasNextPage: boolean;
+  results: IComicCard[];
+}

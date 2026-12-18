@@ -149,11 +149,45 @@ class AsuraScans extends MangaParser {
         });
       });
 
+    results.sort(
+      (a, b) =>
+        this.parseAgeMs(a.chapters?.[0]?.releaseDate) -
+        this.parseAgeMs(b.chapters?.[0]?.releaseDate)
+    );
+
     return {
       currentPage: page,
       hasNextPage: results.length > 0,
       results,
     };
+  }
+
+  private parseAgeMs(value?: string): number {
+    if (!value) return Number.POSITIVE_INFINITY;
+    const s = value.trim().toLowerCase();
+    if (!s) return Number.POSITIVE_INFINITY;
+    if (s === 'just now') return 0;
+    if (s === 'yesterday') return 86_400_000;
+    if (s === 'last week') return 7 * 86_400_000;
+    if (s === 'last month') return 30 * 86_400_000;
+
+    const match = s.match(/(\d+)\s*(second|minute|hour|day|week|month|year)s?\s*ago/);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      const unitMs: Record<string, number> = {
+        second: 1000,
+        minute: 60_000,
+        hour: 3_600_000,
+        day: 86_400_000,
+        week: 7 * 86_400_000,
+        month: 30 * 86_400_000,
+        year: 365 * 86_400_000,
+      };
+      return n * (unitMs[match[2]] || 86_400_000);
+    }
+
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : Math.max(0, Date.now() - parsed);
   }
 
   async getPopularToday(): Promise<ISearch<IMangaResult>> {

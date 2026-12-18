@@ -5,6 +5,7 @@ import { BrowsePage } from './pages/BrowsePage';
 import { SeriesPage } from './pages/SeriesPage';
 import { ReaderPage } from './pages/ReaderPage';
 import { BookmarksPage } from './pages/BookmarksPage';
+import { ComicsPage } from './pages/ComicsPage';
 
 function AppShell() {
   const location = useLocation();
@@ -16,6 +17,7 @@ function AppShell() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/browse" element={<BrowsePage />} />
+        <Route path="/comics" element={<ComicsPage />} />
         <Route path="/bookmarks" element={<BookmarksPage />} />
         <Route path="/series/:id" element={<SeriesPage />} />
         <Route path="/read/:id" element={<ReaderPage />} />

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight, Clock, Flame, Star } from 'lucide-react';
+import { ArrowDownUp, BookOpen, ChevronLeft, ChevronRight, Clock, Flame, Star } from 'lucide-react';
 import { api, proxyImage } from '../api';
 import { getHistory } from '../storage';
-import { formatRelativeTime } from '../utils/time';
+import { formatRelativeTime, sortByLatestUpdate } from '../utils/time';
 import type { HistoryItem, IMangaResult } from '../types';
 
 export function HomePage() {
@@ -11,6 +11,7 @@ export function HomePage() {
   const [latest, setLatest] = useState<IMangaResult[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [heroIdx, setHeroIdx] = useState(0);
+  const [newestFirst, setNewestFirst] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -34,6 +35,10 @@ export function HomePage() {
   }, [popular.length]);
 
   const featured = popular[heroIdx];
+  const sortedLatest = useMemo(
+    () => sortByLatestUpdate(latest, (m) => m.chapters?.[0]?.releaseDate, newestFirst),
+    [latest, newestFirst]
+  );
 
   return (
     <main className="container">
@@ -217,9 +222,19 @@ export function HomePage() {
         <section>
           <div className="section-header">
             <h2 className="section-title">Latest Updates</h2>
-            <Link to="/browse" className="nav-link">
-              Browse All →
-            </Link>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setNewestFirst((v) => !v)}
+                title="Sort manhwa by update time"
+              >
+                <ArrowDownUp size={14} /> {newestFirst ? 'Newest First' : 'Oldest First'}
+              </button>
+              <Link to="/browse" className="nav-link">
+                Browse All →
+              </Link>
+            </div>
           </div>
 
           {loading ? (
@@ -230,7 +245,7 @@ export function HomePage() {
             </div>
           ) : (
             <div className="latest-grid">
-              {latest.map((item) => (
+              {sortedLatest.map((item) => (
                 <div key={item.id} className="latest-card">
                   <Link to={`/series/${encodeURIComponent(item.id)}`}>
                     <img

@@ -1,5 +1,5 @@
 import { CACHE_TTL, getCached, setCached } from './cache';
-import type { IMangaChapterPage, IMangaInfo, ISearchResponse } from './types';
+import type { IComicDetail, IComicsResponse, IMangaChapterPage, IMangaInfo, ISearchResponse } from './types';
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -68,4 +68,18 @@ export const api = {
     cachedFetch<IMangaInfo>(`manga:${id}`, `/api/manga/${encodeURIComponent(id)}`, CACHE_TTL.SERIES),
   getChapterPages: (chapterId: string) =>
     cachedFetch<IMangaChapterPage[]>(`chapter:${chapterId}`, `/api/chapter/${chapterId}`, CACHE_TTL.CHAPTER),
+  getComics: (category = 'latest', page = 1, query = '') =>
+    cachedFetch<IComicsResponse>(
+      `comics:${category}:${page}:${query.trim().toLowerCase()}`,
+      `/api/comics?category=${encodeURIComponent(category)}&page=${page}${
+        query.trim() ? `&query=${encodeURIComponent(query.trim())}` : ''
+      }`,
+      CACHE_TTL.SEARCH
+    ),
+  getComicDetail: (url: string) =>
+    cachedFetch<IComicDetail>(
+      `comic_detail:${url}`,
+      `/api/comics/detail?url=${encodeURIComponent(url)}`,
+      CACHE_TTL.SERIES
+    ),
 };

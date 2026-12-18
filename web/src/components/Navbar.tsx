@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { ArrowRight, Bookmark, Compass, Loader2, Search, Star, X } from 'lucide-react';
+import { ArrowRight, Bookmark, Compass, Layers, Loader2, Search, Star, X } from 'lucide-react';
 import { api, proxyImage } from '../api';
 import type { IMangaResult } from '../types';
 
@@ -105,6 +105,11 @@ export function Navbar() {
           <NavLink to="/browse" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <Compass size={15} /> Browse
+            </span>
+          </NavLink>
+          <NavLink to="/comics" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Layers size={15} /> Comics
             </span>
           </NavLink>
           <NavLink
