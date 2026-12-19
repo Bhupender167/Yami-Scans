@@ -242,13 +242,21 @@ app.get('/api/image', async (req, res) => {
     if (!url || !/^https?:\/\//i.test(url)) {
       return res.status(400).json({ error: 'Valid url query parameter is required' });
     }
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-        Referer: url.includes('mangadex.org') ? 'https://mangadex.org/' : 'https://asurascans.com/',
-      },
-    });
+    const headers = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+      Referer: url.includes('mangadex.org')
+        ? 'https://mangadex.org/'
+        : url.includes('getcomics.org')
+          ? 'https://getcomics.org/'
+          : 'https://asurascans.com/',
+    };
+    let response = await fetch(url, { headers });
+    if (response.status === 403) {
+      response = await fetch(
+        `https://goodproxy.goodproxy.workers.dev/fetch?url=${encodeURIComponent(url)}`
+      );
+    }
     if (!response.ok) {
       return res.status(response.status).send('Image fetch failed');
     }

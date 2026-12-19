@@ -50,10 +50,89 @@ const HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
   Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9',
   Referer: 'https://getcomics.org/',
 };
 
+const GOODPROXY_PREFIX = 'https://goodproxy.goodproxy.workers.dev/fetch?url=';
+
 export class GetComicsParser {
+  private async fetchWithFallback(url: string): Promise<string> {
+    try {
+      const res = await axios.get<string>(url, { headers: HEADERS, timeout: 15000 });
+      if (res.data && !String(res.data).includes('Just a moment...')) {
+        return res.data;
+      }
+      throw new Error('Blocked by challenge');
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (!status || status === 403 || status === 429 || err.message === 'Blocked by challenge') {
+        const proxied = `${GOODPROXY_PREFIX}${encodeURIComponent(url)}`;
+        const proxyRes = await axios.get<string>(proxied, { timeout: 20000 });
+        return proxyRes.data;
+      }
+      throw err;
+    }
+  }
+
+  private async fetchViaWpJson(
+    category: string,
+    page: number,
+    query?: string
+  ): Promise<IComicsPageResult> {
+    const params: Record<string, any> = {
+      per_page: 20,
+      page,
+      _embed: 1,
+    };
+    if (query?.trim()) params.search = query.trim();
+
+    const apiUrl = 'https://getcomics.org/wp-json/wp/v2/posts';
+    let posts: any[] = [];
+    try {
+      const res = await axios.get<any[]>(apiUrl, { params, headers: HEADERS, timeout: 15000 });
+      posts = res.data || [];
+    } catch {
+      const qs = new URLSearchParams(
+        Object.entries(params).map(([k, v]) => [k, String(v)])
+      ).toString();
+      const proxied = `${GOODPROXY_PREFIX}${encodeURIComponent(`${apiUrl}?${qs}`)}`;
+      const proxyRes = await axios.get<any[]>(proxied, { timeout: 20000 });
+      posts = proxyRes.data || [];
+    }
+
+    const results: IComicCard[] = [];
+    for (const post of posts) {
+      const $content = load(post.content?.rendered || '');
+      const coverPage =
+        post._embedded?.['wp:featuredmedia']?.[0]?.source_url ||
+        $content('img').first().attr('src');
+      const title = load(post.title?.rendered || '').text().trim();
+      const postUrl = post.link;
+      if (!title || !postUrl || !coverPage) continue;
+
+      const text = $content.text().replace(/\s+/g, ' ');
+      const yearMatch = text.match(/Year\s*:\s*(\d{4})/i);
+      const sizeMatch = text.match(/Size\s*:\s*([\d.]+\s*(?:MB|GB|KB))/i);
+
+      results.push({
+        title,
+        url: postUrl,
+        coverPage,
+        category: category !== 'latest' ? category.toUpperCase() : undefined,
+        year: yearMatch?.[1],
+        size: sizeMatch?.[1],
+      });
+    }
+
+    return {
+      category: query?.trim() ? 'search' : category,
+      currentPage: page,
+      hasNextPage: posts.length >= 20,
+      results,
+    };
+  }
+
   async fetchComics(
     category: string = 'latest',
     page: number = 1,
@@ -66,9 +145,14 @@ export class GetComicsParser {
       ? `https://getcomics.org/page/${cleanPage}?s=${encodeURIComponent(trimmedQuery)}`
       : `${base}/${cleanPage}`;
 
-    const res = await axios.get<string>(url, { headers: HEADERS, timeout: 15000 });
-    const $ = load(res.data);
+    let html = '';
+    try {
+      html = await this.fetchWithFallback(url);
+    } catch {
+      return this.fetchViaWpJson(category, cleanPage, trimmedQuery);
+    }
 
+    const $ = load(html);
     const results: IComicCard[] = [];
     const seenUrls = new Set<string>();
     $('article').each((_, el) => {
@@ -128,13 +212,13 @@ export class GetComicsParser {
       throw new Error('Invalid comic detail URL');
     }
 
-    const res = await axios.get<string>(postUrl, { headers: HEADERS, timeout: 15000 });
-    const $ = load(res.data);
+    const html = await this.fetchWithFallback(postUrl);
+    const $ = load(html);
 
     const title = $('.post-info h1, h1.post-title, h1').first().text().trim();
     const coverPage =
-      $('meta[property="og:image"]').attr('content') ||
-      $('.post-header-image img, .post-image img, .post-contents img').first().attr('src');
+      $('.post-header-image img, .post-image img, .post-contents img').first().attr('src') ||
+      $('meta[property="og:image"]').attr('content');
 
     const paragraphs = $('.post-contents p')
       .map((_, el) => $(el).text().replace(/\s+/g, ' ').trim())
